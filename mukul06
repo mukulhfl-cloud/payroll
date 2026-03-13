@@ -1,0 +1,663 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payroll Software</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;600;700&display=swap');
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+        }
+
+        input,
+        select {
+            outline: none !important;
+        }
+
+        ::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+        }
+
+        .admin-only {
+            display: block;
+        }
+
+        .worker-mode .admin-only {
+            display: none;
+        }
+
+        @media print {
+            .no-print {
+                display: none;
+            }
+
+            body {
+                background: white;
+                color: black;
+            }
+        }
+
+        .profile-img-preview {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 2px solid #3b82f6;
+        }
+
+        @keyframes scroll-left {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        .scrolling-content {
+            display: inline-block;
+            white-space: nowrap;
+            animation: scroll-left 15s linear infinite;
+        }
+        
+        .scrolling-container:hover .scrolling-content {
+            animation-play-state: paused;
+        }
+
+        .table-container::-webkit-scrollbar {
+            height: 4px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-950 text-slate-200 min-h-screen">
+
+    <div id="loginPage" class="flex items-center justify-center h-screen px-4">
+        <div class="bg-slate-900 p-8 rounded-3xl shadow-2xl w-full max-w-sm border border-slate-800 text-center">
+            <div class="mb-6 inline-block p-4 bg-blue-500/10 rounded-full">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold mb-2 text-white">লগইন প্যানেল</h2>
+            <p class="text-slate-400 mb-6 text-sm">আইডি এবং পাসওয়ার্ড দিন</p>
+
+            <input id="loginId" type="text" placeholder="ইউজার আইডি (ID)" class="w-full p-4 mb-3 rounded-xl bg-slate-800 border border-slate-700 focus:border-blue-500 text-white text-center font-bold">
+            <input id="loginPass" type="password" placeholder="পাসওয়ার্ড" class="w-full p-4 mb-6 rounded-xl bg-slate-800 border border-slate-700 focus:border-blue-500 text-white text-center tracking-widest">
+
+            <button onclick="checkLogin()" class="w-full bg-blue-600 hover:bg-blue-700 p-4 rounded-xl font-bold text-lg shadow-lg transition-all">প্রবেশ করুন</button>
+        </div>
+    </div>
+
+    <div id="dashboard" class="hidden">
+        <header class="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-md p-4 flex justify-between items-center border-b border-slate-800 shadow-xl">
+            <div>
+                <h1 class="text-xl font-bold bg-gradient-to-r from-blue-400 to-emerald-400 bg-clip-text text-transparent">Attendance Pro</h1>
+                <p id="liveClock" class="text-[10px] text-slate-400 font-mono"></p>
+            </div>
+            <button onclick="logout()" class="bg-red-500/10 text-red-400 px-4 py-1.5 rounded-full text-xs font-bold border border-red-500/20 hover:bg-red-500 hover:text-white transition-all">Logout</button>
+        </header>
+
+        <div class="bg-red-500/10 border-b border-red-500/20 py-2 overflow-hidden scrolling-container">
+            <div id="leaveScroller" class="scrolling-content text-red-400 font-bold text-sm">
+                লোড হচ্ছে...
+            </div>
+        </div>
+
+        <div class="p-4 max-w-md mx-auto space-y-6">
+
+            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex justify-between items-center admin-only">
+                <span class="text-slate-400 font-bold">মোট শ্রমিক সংখ্যা:</span>
+                <span id="totalEmpCount" class="bg-blue-600 px-4 py-1 rounded-full text-white font-black">0</span>
+            </div>
+
+            <div class="bg-slate-900 p-6 rounded-3xl border border-slate-800 shadow-lg admin-only">
+                <h3 class="text-blue-400 font-bold mb-4 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M8 9a3 3 0 100-6 3 3 0 000 6zM8 11a6 6 0 016 6H2a6 6 0 016-6zM16 7a1 1 0 10-2 0v1h-1a1 1 0 100 2h1v1a1 1 0 102 0v-1h1a1 1 0 100-2h1V7z" />
+                    </svg>
+                    কর্মচারী ও বোনাস সেটআপ
+                </h3>
+
+                <div class="mb-4 flex flex-col items-center">
+                    <img id="imgPreview" src="https://via.placeholder.com/80?text=No+Photo" class="profile-img-preview mb-2">
+                    <input type="file" id="newPhoto" accept="image/*" onchange="previewImage(this)" class="hidden">
+                    <button onclick="document.getElementById('newPhoto').click()" class="text-xs bg-slate-800 px-3 py-1 rounded-full border border-slate-700">ছবি আপলোড করুন</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="newId" type="text" placeholder="আইডি নং" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full focus:ring-1 ring-blue-500">
+                    <input id="newName" type="text" placeholder="পুরো নাম" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full focus:ring-1 ring-blue-500">
+                    <input id="newDesignation" type="text" placeholder="পদবী" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm">
+                    <input id="newBranch" type="text" placeholder="শাখা/সেকশন" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm">
+                    <div class="col-span-2">
+                        <label class="text-[10px] text-slate-500 ml-2 mb-1 block">যোগদানের তারিখ</label>
+                        <input id="newJoinDate" type="date" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm">
+                    </div>
+                    <input id="newSalary" type="number" placeholder="বেসিক বেতন" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm">
+                    <input id="newOtRate" type="number" placeholder="ওটি রেট" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm">
+                    <input id="newPass" type="text" placeholder="পাসওয়ার্ড (Default: 123)" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm col-span-2 text-blue-300">
+                    <input id="fixedBonusAmt" type="number" placeholder="হাজিরা বোনাস" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-sm col-span-2 text-yellow-500 font-bold">
+                </div>
+                <button onclick="addEmployee()" class="w-full mt-4 bg-emerald-600 hover:bg-emerald-700 p-3 rounded-xl font-bold transition-all shadow-lg">কর্মচারী যোগ করুন</button>
+                <button onclick="toggleMasterList()" class="w-full mt-2 bg-slate-800 border border-slate-700 p-3 rounded-xl font-bold text-blue-400 hover:bg-slate-700 transition-all">শ্রমিকদের বিস্তারিত তালিকা দেখুন</button>
+            </div>
+
+            <div class="bg-slate-900 p-6 rounded-3xl border border-slate-800 shadow-lg admin-only">
+                <h3 class="text-red-400 font-bold mb-4 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd" />
+                    </svg>
+                    পাসওয়ার্ড রিসেট
+                </h3>
+                <div class="flex gap-2">
+                    <input id="resetId" type="text" placeholder="শ্রমিক আইডি" class="flex-1 p-3 rounded-xl bg-slate-800 border border-slate-700 focus:ring-1 ring-red-500">
+                    <button onclick="resetPassword()" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-xl font-bold text-xs transition-all">Reset (123)</button>
+                </div>
+            </div>
+
+            <div id="masterListSection" class="hidden bg-slate-900 p-6 rounded-3xl border border-slate-800 shadow-lg admin-only overflow-x-auto">
+                <h3 class="text-emerald-400 font-bold mb-4">শ্রমিকদের মাস্টার রেকর্ড</h3>
+                <table class="w-full text-[10px] text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-700 text-slate-400">
+                            <th class="p-2">ছবি ও ID</th>
+                            <th class="p-2">Name</th>
+                            <th class="p-2">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="masterTableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="bg-slate-900 p-6 rounded-3xl border border-slate-800 shadow-lg border-l-4 border-l-yellow-500 admin-only">
+                <h3 class="text-yellow-500 font-bold mb-4 flex items-center gap-2 text-lg">📊 দৈনিক হাজিরা ও বিল</h3>
+                <div class="space-y-4">
+                    <input id="manualDateTime" type="date" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold">
+
+                    <select id="shiftType" onchange="setShiftTimes()" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 font-semibold text-blue-400">
+                        <option value="General">General Shift (8am-5pm)</option>
+                        <option value="Day">Day Shift (8am-5pm)</option>
+                        <option value="Night">Night Shift (8pm-5am)</option>
+                    </select>
+
+                    <input id="targetId" type="text" placeholder="আইডি লিখুন" class="w-full p-4 rounded-xl bg-slate-800 border border-slate-700 text-3xl text-center font-black text-yellow-500">
+
+                    <select id="status" onchange="toggleTimeFields()" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 font-semibold text-white">
+                        <option value="Present">উপস্থিত (Present)</option>
+                        <option value="Absent">অনুপস্থিত (Absent)</option>
+                        <option value="Weekly Holiday">সাপ্তাহিক ছুটি</option>
+                        <option value="Casual Leave">নৈমিত্তিক ছুটি</option>
+                        <option value="Sick Leave">অসুস্থতাজনিত ছুটি</option>
+                        <option value="Earned Leave">অর্জিত ছুটি</option>
+                        <option value="Maternity Leave">মাতৃকালীন ছুটি</option>
+                        <option value="Compensatory Leave">ক্ষতিপূরণমূলক ছুটি</option>
+                    </select>
+
+                    <div id="timeFields" class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] text-slate-500 ml-2">In-Time</label>
+                            <input id="inTime" type="time" value="08:00" onchange="calculateAutoFields()" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-500 ml-2">Out-Time</label>
+                            <input id="outTime" type="time" value="17:00" onchange="calculateAutoFields()" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] text-emerald-500 ml-2">ওটি ঘণ্টা</label>
+                            <input id="otHours" type="number" step="0.5" placeholder="ওটি ঘণ্টা" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-center font-bold text-emerald-400">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-blue-400 ml-2">টিফিন বিল</label>
+                            <input id="tiffinBill" type="number" placeholder="টিফিন বিল" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-center font-bold text-blue-300">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 pt-2">
+                        <input id="nightBill" type="number" placeholder="নাইট বিল" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-xs text-blue-300">
+                        <input id="iftarBill" type="number" placeholder="ইফতার বিল" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-xs text-blue-300">
+                        <input id="otherBill" type="number" placeholder="অন্যান্য" class="p-3 rounded-xl bg-slate-800 border border-slate-700 w-full text-xs text-blue-300">
+                    </div>
+
+                    <button onclick="submitAttendance()" class="w-full bg-yellow-500 hover:bg-yellow-600 text-slate-950 p-4 rounded-xl font-extrabold text-lg transition-all shadow-xl">সেভ করুন</button>
+                </div>
+            </div>
+
+            <div class="bg-slate-900 p-6 rounded-3xl border border-slate-800 shadow-lg">
+                <h3 class="text-purple-400 font-bold mb-4 flex items-center gap-2">📋 স্যালারি রিপোর্ট</h3>
+                <div id="searchBar" class="flex gap-2 mb-6">
+                    <input id="searchId" type="text" placeholder="আইডি নং" class="flex-1 p-3 rounded-xl bg-slate-800 border border-slate-700 focus:ring-1 ring-purple-500">
+                    <button onclick="searchData()" class="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-xl font-bold shadow-lg transition-all">সার্চ</button>
+                </div>
+
+                <div id="searchResult" class="hidden">
+                    <div id="reportBox" class="p-5 bg-slate-800/50 rounded-2xl text-sm border border-purple-500/30 space-y-3"></div>
+                    
+                    <div class="mt-6">
+                        <h4 class="text-yellow-500 font-bold text-center mb-3 text-sm underline">দৈনিক হাজিরা রিপোর্ট (বর্তমান মাস)</h4>
+                        <div class="table-container overflow-x-auto rounded-xl border border-slate-700">
+                            <table class="w-full text-[9px] text-left">
+                                <thead class="bg-slate-800 text-slate-400">
+                                    <tr>
+                                        <th class="p-2 border-r border-slate-700">DATE</th>
+                                        <th class="p-2 border-r border-slate-700">IN</th>
+                                        <th class="p-2 border-r border-slate-700">OUT</th>
+                                        <th class="p-2 border-r border-slate-700">OT</th>
+                                        <th class="p-2">STATUS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dailyAttendanceTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 mt-6">
+                        <button onclick="exportExcel()" class="bg-slate-800 hover:bg-slate-700 p-3 rounded-xl font-bold text-[10px] uppercase border border-slate-700 text-emerald-400">Excel Export</button>
+                        <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 p-3 rounded-xl font-bold text-[10px] uppercase border border-slate-700 text-blue-400">Print Report</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ADMIN_ID = "admin";
+        const ADMIN_PASS = "1234";
+        let employees = JSON.parse(localStorage.getItem('ems_emp_v5')) || [];
+        let attendance = JSON.parse(localStorage.getItem('ems_att_v5')) || [];
+        let currentImageBase64 = "";
+
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleString('en-US', {
+                hour: 'numeric',
+                minute: 'numeric',
+                second: 'numeric',
+                hour12: true
+            });
+            const dateStr = now.toLocaleDateString('bn-BD', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            document.getElementById('liveClock').innerHTML = `${dateStr} | ${timeStr}`;
+            updateLeaveScroller();
+        }
+        setInterval(updateClock, 1000);
+
+        function updateLeaveScroller() {
+            const scroller = document.getElementById('leaveScroller');
+            const leaveStatuses = ["Casual Leave", "Sick Leave", "Earned Leave", "Maternity Leave", "Compensatory Leave"];
+            const today = new Date().toISOString().split('T')[0];
+            let onLeaveText = [];
+            
+            employees.forEach(emp => {
+                const empAttendance = attendance.filter(a => a.id === emp.id && a.date === today);
+                if (empAttendance.length > 0) {
+                    const lastEntry = empAttendance[empAttendance.length - 1];
+                    if (leaveStatuses.includes(lastEntry.status)) {
+                        onLeaveText.push(`[ID: ${emp.id}] ${emp.name} - (${lastEntry.status})`);
+                    }
+                }
+            });
+
+            if (onLeaveText.length > 0) {
+                scroller.innerHTML = "ছুটিতে আছেন: &nbsp;&nbsp;&nbsp; " + onLeaveText.join(" &nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp; ");
+            } else {
+                scroller.innerHTML = "বর্তমানে কোনো শ্রমিক ছুটিতে নেই।";
+            }
+        }
+
+        function previewImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('imgPreview').src = e.target.result;
+                    currentImageBase64 = e.target.result;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function resetPassword() {
+            const id = document.getElementById('resetId').value.trim();
+            const empIndex = employees.findIndex(e => e.id === id);
+            if (empIndex === -1) return alert("শ্রমিক আইডি পাওয়া যায়নি!");
+
+            employees[empIndex].password = "123";
+            localStorage.setItem('ems_emp_v5', JSON.stringify(employees));
+            alert(`আইডি ${id}-এর পাসওয়ার্ড সফলভাবে '123' এ রিসেট করা হয়েছে।`);
+            document.getElementById('resetId').value = "";
+        }
+
+        function setShiftTimes() {
+            const shift = document.getElementById('shiftType').value;
+            if (shift === "Night") {
+                document.getElementById('inTime').value = "20:00";
+                document.getElementById('outTime').value = "05:00";
+            } else {
+                document.getElementById('inTime').value = "08:00";
+                document.getElementById('outTime').value = "17:00";
+            }
+            calculateAutoFields();
+        }
+
+        function calculateAutoFields() {
+            const shift = document.getElementById('shiftType').value;
+            const inT = document.getElementById('inTime').value;
+            const outT = document.getElementById('outTime').value;
+            if (!inT || !outT) return;
+
+            const [inH, inM] = inT.split(':').map(Number);
+            const [outH, outM] = outT.split(':').map(Number);
+
+            let ot = 0;
+            let tiffin = 0;
+            let nightBill = 0;
+
+            let inDecimal = inH + (inM / 60);
+            let outDecimal = outH + (outM / 60);
+
+            if (shift === "General" || shift === "Day") {
+                if (outDecimal > 17 || outDecimal < 5) {
+                    let effectiveOut = outDecimal;
+                    if (outDecimal < 5) effectiveOut += 24;
+                    ot = effectiveOut - 17;
+                }
+                if (outDecimal >= 22 || (outDecimal < 5)) tiffin = 25;
+                if (outDecimal >= 0 && outDecimal <= 5) {
+                    tiffin = 35;
+                    nightBill = 50;
+                }
+            } else if (shift === "Night") {
+                let effectiveOut = outDecimal;
+                if (outDecimal <= 12) effectiveOut += 24;
+                if (effectiveOut > 29) ot = effectiveOut - 29;
+                if (inH === 20 && outH === 8) {
+                    ot = 3;
+                    tiffin = 28;
+                }
+            }
+
+            document.getElementById('otHours').value = ot > 0 ? ot.toFixed(2) : 0;
+            document.getElementById('tiffinBill').value = tiffin;
+            document.getElementById('nightBill').value = nightBill;
+        }
+
+        function checkLogin() {
+            const id = document.getElementById('loginId').value.trim();
+            const pass = document.getElementById('loginPass').value.trim();
+            if (id === ADMIN_ID && pass === ADMIN_PASS) {
+                document.body.classList.remove('worker-mode');
+                showDashboard();
+                updateStats();
+            } else {
+                const worker = employees.find(e => e.id === id && (e.password || "123") === pass);
+                if (worker) {
+                    document.body.classList.add('worker-mode');
+                    showDashboard();
+                    document.getElementById('searchId').value = worker.id;
+                    document.getElementById('searchBar').classList.add('hidden');
+                    searchData();
+                } else {
+                    alert("ভুল আইডি অথবা পাসওয়ার্ড!");
+                }
+            }
+        }
+
+        function showDashboard() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('manualDateTime').valueAsDate = new Date();
+            updateLeaveScroller();
+        }
+
+        function toggleTimeFields() {
+            const status = document.getElementById('status').value;
+            document.getElementById('timeFields').style.display = (status === "Present") ? "grid" : "none";
+        }
+
+        function logout() {
+            location.reload();
+        }
+
+        function addEmployee() {
+            const id = document.getElementById('newId').value.trim();
+            const name = document.getElementById('newName').value.trim();
+            const salary = parseFloat(document.getElementById('newSalary').value) || 0;
+            const rate = parseFloat(document.getElementById('newOtRate').value) || 0;
+            const bonusAmt = parseFloat(document.getElementById('fixedBonusAmt').value) || 0;
+            const joinDate = document.getElementById('newJoinDate').value;
+
+            if (!id || !name) return alert("আইডি ও নাম দিন!");
+            if (employees.find(e => e.id === id)) return alert("এই আইডি ইতিমধ্যে ব্যবহার করা হয়েছে!");
+
+            employees.push({
+                id,
+                name,
+                photo: currentImageBase64 || "https://via.placeholder.com/80?text=User",
+                designation: document.getElementById('newDesignation').value,
+                branch: document.getElementById('newBranch').value,
+                joinDate: joinDate,
+                salary,
+                rate,
+                bonusAmt,
+                password: document.getElementById('newPass').value || "123"
+            });
+
+            localStorage.setItem('ems_emp_v5', JSON.stringify(employees));
+            alert("সফলভাবে যোগ হয়েছে!");
+            document.getElementById('newId').value = "";
+            document.getElementById('newName').value = "";
+            document.getElementById('imgPreview').src = "https://via.placeholder.com/80?text=No+Photo";
+            currentImageBase64 = "";
+            updateStats();
+            renderMasterTable();
+        }
+
+        function updateStats() {
+            document.getElementById('totalEmpCount').innerText = employees.length;
+        }
+
+        function toggleMasterList() {
+            const sec = document.getElementById('masterListSection');
+            sec.classList.toggle('hidden');
+            if (!sec.classList.contains('hidden')) renderMasterTable();
+        }
+
+        function deleteEmployee(id) {
+            if (confirm("আপনি কি নিশ্চিতভাবে এই শ্রমিককে ডিলিট করতে চান? তার সকল তথ্য মুছে যাবে।")) {
+                employees = employees.filter(e => e.id !== id);
+                attendance = attendance.filter(a => a.id !== id);
+                localStorage.setItem('ems_emp_v5', JSON.stringify(employees));
+                localStorage.setItem('ems_att_v5', JSON.stringify(attendance));
+                updateStats();
+                renderMasterTable();
+                updateLeaveScroller();
+                alert("ডিলিট হয়েছে!");
+            }
+        }
+
+        function renderMasterTable() {
+            const body = document.getElementById('masterTableBody');
+            body.innerHTML = "";
+            employees.forEach(emp => {
+                const records = attendance.filter(a => a.id === emp.id);
+                let pDays = 0, aDays = 0, cl = 0, sl = 0, hol = 0, ot = 0;
+                records.forEach(r => {
+                    ot += r.ot;
+                    if (r.status === "Present") pDays++;
+                    else if (r.status === "Absent") aDays++;
+                    else if (r.status === "Casual Leave") cl++;
+                    else if (r.status === "Sick Leave") sl++;
+                    else if (r.status === "Weekly Holiday") hol++;
+                });
+                body.innerHTML += `
+                <tr class="border-b border-slate-800 hover:bg-slate-800/50">
+                    <td class="p-2 font-bold text-blue-400 flex items-center gap-2">
+                        <img src="${emp.photo}" class="w-8 h-8 rounded-full border border-slate-700">
+                        ${emp.id}
+                    </td>
+                    <td class="p-2">
+                        <div class="font-bold">${emp.name}</div>
+                        <div class="text-[8px] text-slate-500">${emp.designation} | ${emp.joinDate}</div>
+                        <div class="text-[8px] text-emerald-500">Sal: ${emp.salary} | OT: ${ot.toFixed(1)}h</div>
+                        <div class="text-[8px] text-yellow-400">P:${pDays} A:${aDays} CL:${cl} SL:${sl} H:${hol}</div>
+                    </td>
+                    <td class="p-2">
+                        <button onclick="deleteEmployee('${emp.id}')" class="bg-red-500/20 text-red-500 px-2 py-1 rounded border border-red-500/50 hover:bg-red-500 hover:text-white">Delete</button>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function submitAttendance() {
+            const id = document.getElementById('targetId').value.trim();
+            const selectedDate = document.getElementById('manualDateTime').value;
+
+            // সঠিক আইডি চেক
+            if (!employees.find(e => e.id === id)) return alert("সঠিক আইডি দিন!");
+
+            // একই তারিখে ডাবল হাজিরা চেক লজিক (নতুন সংযোজন)
+            const isDuplicate = attendance.some(a => a.id === id && a.date === selectedDate);
+            if (isDuplicate) {
+                return alert("সতর্কতা: এই আইডিতে এই তারিখের হাজিরা ইতিমধ্যে দেওয়া হয়েছে!");
+            }
+
+            attendance.push({
+                id,
+                date: selectedDate,
+                shift: document.getElementById('shiftType').value,
+                status: document.getElementById('status').value,
+                inTime: document.getElementById('inTime').value,
+                outTime: document.getElementById('outTime').value,
+                ot: parseFloat(document.getElementById('otHours').value) || 0,
+                bills: {
+                    tiffin: parseFloat(document.getElementById('tiffinBill').value) || 0,
+                    night: parseFloat(document.getElementById('nightBill').value) || 0,
+                    iftar: parseFloat(document.getElementById('iftarBill').value) || 0,
+                    other: parseFloat(document.getElementById('otherBill').value) || 0
+                }
+            });
+
+            localStorage.setItem('ems_att_v5', JSON.stringify(attendance));
+            alert("হাজিরা সফলভাবে সেভ হয়েছে!");
+            document.getElementById('targetId').value = "";
+            updateLeaveScroller();
+        }
+
+        function searchData() {
+            const id = document.getElementById('searchId').value.trim();
+            const emp = employees.find(e => e.id === id);
+            const records = attendance.filter(a => a.id === id);
+            if (!emp) return alert("ID পাওয়া যায়নি!");
+
+            let totalOt = 0, pDays = 0, aDays = 0, wDays = 0, totalBills = 0;
+            let cLeave = 0, sLeave = 0, eLeave = 0, mLeave = 0, compLeave = 0;
+            
+            let hasDisqualifyingStatus = false;
+
+            records.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+            const dailyTableBody = document.getElementById('dailyAttendanceTableBody');
+            dailyTableBody.innerHTML = "";
+
+            records.forEach(r => {
+                totalOt += r.ot;
+                
+                const allowedForBonus = ["Present", "Weekly Holiday", "Compensatory Leave"];
+                if (!allowedForBonus.includes(r.status)) {
+                    hasDisqualifyingStatus = true;
+                }
+
+                if (r.status === "Present") pDays++;
+                else if (r.status === "Absent") aDays++;
+                else if (r.status === "Weekly Holiday") wDays++;
+                else if (r.status === "Casual Leave") cLeave++;
+                else if (r.status === "Sick Leave") sLeave++;
+                else if (r.status === "Earned Leave") eLeave++;
+                else if (r.status === "Maternity Leave") mLeave++;
+                else if (r.status === "Compensatory Leave") compLeave++;
+
+                totalBills += (r.bills.tiffin + r.bills.night + r.bills.iftar + r.bills.other);
+
+                let statusColor = "text-slate-300";
+                if(r.status === "Present") statusColor = "text-emerald-400";
+                else if(r.status === "Absent") statusColor = "text-red-500 font-bold";
+                else statusColor = "text-blue-400";
+
+                dailyTableBody.innerHTML += `
+                    <tr class="border-b border-slate-800">
+                        <td class="p-2 border-r border-slate-800">${r.date}</td>
+                        <td class="p-2 border-r border-slate-800">${r.status === "Present" ? r.inTime : '--'}</td>
+                        <td class="p-2 border-r border-slate-800">${r.status === "Present" ? r.outTime : '--'}</td>
+                        <td class="p-2 border-r border-slate-800">${r.ot.toFixed(1)}h</td>
+                        <td class="p-2 ${statusColor}">${r.status}</td>
+                    </tr>`;
+            });
+
+            const otIncome = totalOt * emp.rate;
+            const finalBonus = (!hasDisqualifyingStatus && records.length > 0) ? emp.bonusAmt : 0;
+            const netSalary = emp.salary + otIncome + finalBonus + totalBills;
+
+            document.getElementById('searchResult').classList.remove('hidden');
+            document.getElementById('reportBox').innerHTML = `
+                <div class="text-center border-b border-slate-700 pb-3">
+                    <img src="${emp.photo}" class="w-16 h-16 rounded-full mx-auto mb-2 border-2 border-purple-500 shadow-lg">
+                    <p class="text-blue-400 text-xl font-bold uppercase">${emp.name}</p>
+                    <p class="text-slate-400 text-xs">ID: ${emp.id} | ${emp.designation}</p>
+                    <p class="text-slate-500 text-[10px]">সেকশন: ${emp.branch || 'N/A'} | জয়েনিং: ${emp.joinDate || 'N/A'}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-[12px] pt-2">
+                    <p class="flex justify-between"><span>উপস্থিত:</span> <span class="text-emerald-400 font-bold">${pDays}</span></p>
+                    <p class="flex justify-between"><span>অনুপস্থিত:</span> <span class="text-red-400 font-bold">${aDays}</span></p>
+                    <p class="flex justify-between"><span>সাপ্তাহিক ছুটি:</span> <span class="text-blue-400">${wDays}</span></p>
+                    <p class="flex justify-between"><span>নৈমিত্তিক ছুটি:</span> <span>${cLeave}</span></p>
+                    <p class="flex justify-between"><span>অসুস্থতা ছুটি:</span> <span>${sLeave}</span></p>
+                    <p class="flex justify-between"><span>অর্জিত ছুটি:</span> <span>${eLeave}</span></p>
+                    <p class="flex justify-between"><span>মাতৃকালীন ছুটি:</span> <span>${mLeave}</span></p>
+                    <p class="flex justify-between"><span>ক্ষতিপূরণ ছুটি:</span> <span class="text-emerald-400">${compLeave}</span></p>
+                    <p class="flex justify-between col-span-2 border-t border-slate-800 pt-1 mt-1">
+                        <span class="text-emerald-500 font-bold">সর্বমোট ওটি:</span> 
+                        <span class="text-emerald-400 font-bold">${totalOt.toFixed(2)} ঘণ্টা</span>
+                    </p>
+                </div>
+                <hr class="border-slate-700">
+                <div class="grid grid-cols-2 gap-2 text-slate-300 text-xs">
+                    <p>বেসিক: ${emp.salary} ৳</p>
+                    <p>ওটি ইনকাম: ${otIncome.toFixed(2)} ৳</p>
+                    <p>বোনাস: ${finalBonus} ৳ ${finalBonus > 0 ? '✅' : '❌'}</p>
+                    <p>মোট বিল: ${totalBills} ৳</p>
+                </div>
+                <div class="mt-4 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center">
+                    <p class="text-xs text-emerald-500 font-bold">মোট প্রাপ্য বেতন</p>
+                    <p class="text-3xl text-emerald-400 font-black">${Math.round(netSalary).toLocaleString('bn-BD')} ৳</p>
+                </div>`;
+        }
+
+        function exportExcel() {
+            const id = document.getElementById('searchId').value;
+            const ws = XLSX.utils.json_to_sheet(attendance.filter(a => a.id === id));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Report");
+            XLSX.writeFile(wb, `Report_${id}.xlsx`);
+        }
+
+        window.onload = () => {
+            updateClock();
+            calculateAutoFields();
+            updateStats();
+            updateLeaveScroller();
+        };
+    </script>
+</body>
+</html>
